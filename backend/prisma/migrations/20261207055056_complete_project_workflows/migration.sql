@@ -1,0 +1,5 @@
+-- AlterTable
+ALTER TABLE "Clinic" ADD COLUMN     "breakMinutes" INTEGER NOT NULL DEFAULT 0,
+ADD COLUMN     "followUpFee" DECIMAL(10,2) NOT NULL DEFAULT 0,
+ADD COLUMN     "maxAppointmentsPerSlot" INTEGER NOT NULL DEFAULT 1,
+ADD COLUMN     "queuePaused" BOOLEAN NOT NULL DEFAULT false;

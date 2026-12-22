@@ -1,0 +1,6 @@
+{
+  "name": "MediSlot",
+  "description": "Multi-tenant clinic management and doctor appointment booking SaaS platform built for Indian healthcare clinics, doctors, receptionists, and patients.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
