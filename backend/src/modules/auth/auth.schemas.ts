@@ -7,6 +7,7 @@ export const registerSchema = z.discriminatedUnion("accountType", [
     email: z.email().trim().toLowerCase(),
     phone: z.string().trim().min(10).max(20),
     password: z.string().min(12).max(72),
+    procedureName: z.string().trim().min(2).max(150),
   }),
   z.object({
     accountType: z.literal("CLINIC_OWNER"),
@@ -42,4 +43,9 @@ export const verifyEmailSchema = z.object({
 export const changePasswordSchema = z.object({
   currentPassword: z.string().min(1).max(72),
   newPassword: z.string().min(12).max(72),
+});
+
+export const patientOnboardingSchema = z.object({
+  procedureName: z.string().trim().min(2).max(150).optional(),
+  preferredDoctorId: z.uuid().optional(),
 });

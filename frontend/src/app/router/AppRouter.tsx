@@ -17,6 +17,7 @@ import {
   AccessDeniedPage,
   ForgotPasswordPage,
   LoginPage,
+  PatientDoctorSelectionPage,
   RegisterPage,
   ResetPasswordPage,
   SessionExpiredPage,
@@ -282,6 +283,14 @@ export function AppRouter() {
       />
 
       {/* Patient Portal */}
+      <Route
+        path="/patient/doctor-selection"
+        element={
+          <ProtectedRoute allowedRoles={['PATIENT']}>
+            <PatientDoctorSelectionPage />
+          </ProtectedRoute>
+        }
+      />
       <Route
         path="/patient/*"
         element={

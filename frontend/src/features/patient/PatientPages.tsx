@@ -272,6 +272,7 @@ export function PatientMedicalRecordsPage() {
 }
 
 export function PatientPrescriptionsPage() {
+  const { showToast } = useToast();
   const patientQ = usePatientMe();
   const [printRx, setPrintRx] = useState<Prescription | null>(null);
   const rxQ = useQuery({

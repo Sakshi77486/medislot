@@ -21,5 +21,13 @@ export function ProtectedRoute({
     return <Navigate to="/access-denied" replace />;
   }
 
+  if (
+    user.role === 'PATIENT' &&
+    location.pathname !== '/patient/doctor-selection' &&
+    !localStorage.getItem(`medislot_patient_onboarding:${user.email.toLowerCase()}`)
+  ) {
+    return <Navigate to="/patient/doctor-selection" replace />;
+  }
+
   return <>{children}</>;
 }

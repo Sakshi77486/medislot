@@ -78,6 +78,8 @@ export function calculateAge(dob: string): number | null {
 
 export const ALLOWED_APPOINTMENT_TRANSITIONS: Record<AppointmentStatus, AppointmentStatus[]> = {
   PENDING: ['CONFIRMED', 'CANCELLED'],
+  ALTERNATIVE_PROPOSED: ['CONFIRMED', 'CANCELLED'],
+  REJECTED: ['PENDING', 'CANCELLED'],
   CONFIRMED: ['CHECKED_IN', 'CANCELLED', 'NO_SHOW'],
   CHECKED_IN: ['IN_CONSULTATION', 'CANCELLED', 'NO_SHOW'],
   IN_CONSULTATION: ['COMPLETED'],

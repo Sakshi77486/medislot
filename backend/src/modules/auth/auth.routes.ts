@@ -7,6 +7,7 @@ import {
   changePasswordSchema,
   forgotPasswordSchema,
   loginSchema,
+  patientOnboardingSchema,
   registerSchema,
   resetPasswordSchema,
   verifyEmailSchema,
@@ -79,6 +80,18 @@ authRouter.post("/verify-email", async (req, res) => {
   const input = verifyEmailSchema.parse(req.body);
   await verifyEmail(input.token);
   res.json({ success: true, message: "Email verification confirmed." });
+});
+
+authRouter.patch("/patient-onboarding", requireAuth, async (req, res) => {
+  const input = patientOnboardingSchema.parse(req.body);
+  await prisma.patientProfile.update({
+    where: { userId: req.authUser!.id },
+    data: {
+      procedureName: input.procedureName,
+      preferredDoctorId: input.preferredDoctorId,
+    },
+  });
+  res.json({ success: true, message: "Patient onboarding saved." });
 });
 
 authRouter.post("/change-password", requireAuth, async (req, res) => {

@@ -14,6 +14,7 @@ export interface RegisterPatientInput {
   email: string;
   phone: string;
   password: string;
+  procedureName: string;
 }
 
 export interface RegisterClinicOwnerInput {
@@ -210,5 +211,18 @@ export const authApi = {
       }));
     }
     return apiRequest('/auth/verify-email', { method: 'POST', body: { token } });
+  },
+
+  async savePatientOnboarding(input: {
+    procedureName?: string;
+    preferredDoctorId: string;
+  }): Promise<{ message: string }> {
+    if (IS_DEMO_MODE) {
+      return simulateLatency(() => ({ message: 'Patient onboarding saved.' }));
+    }
+    return apiRequest('/auth/patient-onboarding', {
+      method: 'PATCH',
+      body: input,
+    });
   },
 };

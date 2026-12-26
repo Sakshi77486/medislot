@@ -371,6 +371,7 @@ model DoctorProfile {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   clinicAssignments ClinicDoctor[]
+  preferredByPatients PatientProfile[] @relation("PreferredDoctor")
 
   @@index([specialization])
   @@index([status])
@@ -379,6 +380,8 @@ model DoctorProfile {
 model PatientProfile {
   id               String        @id @default(uuid()) @db.Uuid
   userId           String        @unique @db.Uuid
+  procedureName    String?
+  preferredDoctorId String?      @db.Uuid
   dateOfBirth      DateTime?     @db.Date
   gender           Gender?
   bloodGroup       String?
@@ -389,6 +392,7 @@ model PatientProfile {
   updatedAt DateTime @updatedAt
 
   user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  preferredDoctor   DoctorProfile?     @relation("PreferredDoctor", fields: [preferredDoctorId], references: [id], onDelete: SetNull)
   clinicRecords     ClinicPatient[]
   medicineReminders MedicineReminder[]
 

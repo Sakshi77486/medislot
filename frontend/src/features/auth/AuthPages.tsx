@@ -14,10 +14,12 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/src/app/providers/AuthProvider';
 import { authApi } from '@/src/api/auth.api';
+import { doctorsApi } from '@/src/api/doctors.api';
 import { IS_DEMO_MODE } from '@/src/api/client';
 import { INDIAN_STATES, ROLE_HOME_ROUTES, ROLE_LABELS } from '@/src/lib/constants';
 import type { UserRole } from '@/src/types';
 import { Button } from '@/src/components/ui/Button';
+import { useQuery } from '@tanstack/react-query';
 
 function AuthShell({
   title,
@@ -41,7 +43,6 @@ function AuthShell({
           <h1 className="text-xl font-semibold text-[#17231F] mt-4">{title}</h1>
           <p className="text-sm text-[#66736D] mt-1">{subtitle}</p>
         </div>
-
         <div className="bg-white border border-[#E5EBE7] rounded-xl p-6 sm:p-8 shadow-xs">
           {children}
         </div>
@@ -109,7 +110,16 @@ export function LoginPage() {
     resolver: zodResolver(loginSchema),
   });
 
-  const redirectForRole = (role: UserRole) => {
+  const redirectForRole = (role: UserRole, email: string) => {
+    if (
+      role === 'PATIENT' &&
+      !localStorage.getItem(
+        `medislot_patient_onboarding:${email.toLowerCase()}`
+      )
+    ) {
+      navigate('/patient/doctor-selection', { replace: true });
+      return;
+    }
     if (returnTo && returnTo.startsWith('/')) {
       navigate(returnTo, { replace: true });
       return;
@@ -121,7 +131,7 @@ export function LoginPage() {
     setAuthError(null);
     try {
       const session = await login(values);
-      redirectForRole(session.user.role);
+      redirectForRole(session.user.role, values.email);
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Unable to sign in.');
     }
@@ -132,7 +142,7 @@ export function LoginPage() {
     setDemoLoadingRole(role);
     try {
       const session = await demoLogin(role);
-      redirectForRole(session.user.role);
+      redirectForRole(session.user.role, session.user.email);
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Demo sign-in failed.');
     } finally {
@@ -276,8 +286,16 @@ const registerSchema = z
     clinicName: z.string().optional(),
     city: z.string().optional(),
     state: z.string().optional(),
+    procedureName: z.string().optional(),
   })
   .superRefine((data, ctx) => {
+    if (data.accountType === 'PATIENT' && (!data.procedureName || data.procedureName.trim().length < 2)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['procedureName'],
+        message: 'Operation or procedure is required',
+      });
+    }
     if (data.accountType === 'CLINIC_OWNER') {
       if (!data.clinicName || data.clinicName.trim().length < 2) {
         ctx.addIssue({
@@ -298,10 +316,89 @@ const registerSchema = z
 
 type RegisterFormValues = z.infer<typeof registerSchema>;
 
+export function PatientDoctorSelectionPage() {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const emailKey = user?.email.toLowerCase() ?? '';
+  const [preferredDoctorId, setPreferredDoctorId] = useState(() =>
+    emailKey
+      ? localStorage.getItem(`medislot_patient_preferred_doctor:${emailKey}`) ?? ''
+      : ''
+  );
+  const [onboardingError, setOnboardingError] = useState<string | null>(null);
+  const doctorsQ = useQuery({
+    queryKey: ['patient-onboarding-doctors'],
+    queryFn: () => doctorsApi.listPublic(),
+  });
+
+  const completeOnboarding = async () => {
+    if (!user || !preferredDoctorId) return;
+    setOnboardingError(null);
+    try {
+      await authApi.savePatientOnboarding({ preferredDoctorId });
+      localStorage.setItem(`medislot_patient_onboarding:${emailKey}`, 'complete');
+      localStorage.removeItem(`medislot_patient_preferred_doctor:${emailKey}`);
+      navigate('/patient/dashboard', { replace: true });
+    } catch (error) {
+      setOnboardingError(
+        error instanceof Error ? error.message : 'Unable to save your doctor preference.'
+      );
+    }
+  };
+
+  return (
+    <AuthShell
+      title="Choose your preferred doctor"
+      subtitle="This is your first visit. Select a doctor to continue to your dashboard."
+    >
+      {onboardingError && (
+        <p role="alert" className="text-xs text-[#A82424] mb-3">
+          {onboardingError}
+        </p>
+      )}
+      <div className="max-h-96 overflow-y-auto space-y-2">
+        {(doctorsQ.data ?? []).map((doctor) => (
+          <button
+            key={doctor.id}
+            type="button"
+            onClick={() => setPreferredDoctorId(doctor.id)}
+            className={`w-full p-3 rounded-lg border text-left ${
+              preferredDoctorId === doctor.id
+                ? 'border-[#123B32] bg-[#F7F9F7]'
+                : 'border-[#E5EBE7] bg-white'
+            }`}
+          >
+            <span className="block text-sm font-semibold text-[#17231F]">{doctor.fullName}</span>
+            <span className="block text-xs text-[#66736D]">
+              {doctor.specialization} · {doctor.affiliations[0]?.clinicName}
+            </span>
+          </button>
+        ))}
+      </div>
+      <Button
+        className="w-full mt-4"
+        disabled={!preferredDoctorId}
+        onClick={completeOnboarding}
+      >
+        Continue to Dashboard
+      </Button>
+    </AuthShell>
+  );
+}
+
 export function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [patientOnboarding, setPatientOnboarding] = useState(false);
+  const [registeredEmail, setRegisteredEmail] = useState('');
+  const [registeredProcedure, setRegisteredProcedure] = useState('');
+  const [preferredDoctorId, setPreferredDoctorId] = useState('');
+
+  const doctorsQ = useQuery({
+    queryKey: ['registration-doctors'],
+    queryFn: () => doctorsApi.listPublic(),
+  });
 
   const {
     register,
@@ -341,9 +438,13 @@ export function RegisterPage() {
               email: values.email,
               phone: values.phone,
               password: values.password,
+              procedureName: values.procedureName || '',
             };
       const res = await authApi.register(payload);
       setSuccessMsg(res.message);
+      setRegisteredEmail(values.email);
+      setRegisteredProcedure(values.procedureName || '');
+      if (values.accountType === 'PATIENT') setPatientOnboarding(true);
     } catch (err) {
       setServerError(err instanceof Error ? err.message : 'Registration failed.');
     }
@@ -355,17 +456,59 @@ export function RegisterPage() {
       subtitle="Register as a Patient or Clinic Owner. Doctor & staff accounts are invited by clinics."
     >
       {successMsg ? (
-        <div className="text-center space-y-4 py-4">
-          <CheckCircle2 className="h-10 w-10 text-[#1D5B4A] mx-auto" />
-          <h2 className="text-base font-semibold text-[#17231F]">Registration Submitted</h2>
-          <p className="text-sm text-[#66736D]">{successMsg}</p>
-          <Link
-            to="/verify-email"
-            className="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-[#123B32] text-white text-sm font-medium hover:bg-[#1D5B4A]"
-          >
-            Continue to Email Verification
-          </Link>
-        </div>
+        patientOnboarding ? (
+          <div className="space-y-4">
+            <div className="text-center">
+              <CheckCircle2 className="h-10 w-10 text-[#1D5B4A] mx-auto" />
+              <h2 className="text-base font-semibold text-[#17231F] mt-2">Choose your preferred doctor</h2>
+              <p className="text-sm text-[#66736D] mt-1">
+                Procedure: {registeredProcedure}
+              </p>
+            </div>
+            <div className="max-h-72 overflow-y-auto space-y-2">
+              {(doctorsQ.data ?? []).map((doctor) => (
+                <button
+                  key={doctor.id}
+                  type="button"
+                  onClick={() => setPreferredDoctorId(doctor.id)}
+                  className={`w-full p-3 rounded-lg border text-left ${
+                    preferredDoctorId === doctor.id
+                      ? 'border-[#123B32] bg-[#F7F9F7]'
+                      : 'border-[#E5EBE7] bg-white'
+                  }`}
+                >
+                  <span className="block text-sm font-semibold text-[#17231F]">{doctor.fullName}</span>
+                  <span className="block text-xs text-[#66736D]">{doctor.specialization}</span>
+                </button>
+              ))}
+            </div>
+            <Button
+              className="w-full"
+              disabled={!preferredDoctorId}
+              onClick={() => {
+                localStorage.setItem(
+                  `medislot_patient_preferred_doctor:${registeredEmail.toLowerCase()}`,
+                  preferredDoctorId
+                );
+                window.location.assign('/login');
+              }}
+            >
+              Continue to Sign In
+            </Button>
+          </div>
+        ) : (
+          <div className="text-center space-y-4 py-4">
+            <CheckCircle2 className="h-10 w-10 text-[#1D5B4A] mx-auto" />
+            <h2 className="text-base font-semibold text-[#17231F]">Registration Submitted</h2>
+            <p className="text-sm text-[#66736D]">{successMsg}</p>
+            <Link
+              to="/verify-email"
+              className="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-[#123B32] text-white text-sm font-medium hover:bg-[#1D5B4A]"
+            >
+              Continue to Email Verification
+            </Link>
+          </div>
+        )
       ) : (
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           {serverError && (
@@ -399,6 +542,23 @@ export function RegisterPage() {
               Clinic Owner
             </button>
           </div>
+
+          {accountType === 'PATIENT' && (
+            <div>
+              <label htmlFor="reg-procedure" className="block text-xs font-medium text-[#17231F] mb-1">
+                Operation / Procedure
+              </label>
+              <input
+                id="reg-procedure"
+                {...register('procedureName')}
+                placeholder="Example: Knee replacement"
+                className="w-full min-h-[40px] px-3 text-sm border border-[#E5EBE7] rounded-lg"
+              />
+              {errors.procedureName && (
+                <p className="text-xs text-[#DC4545] mt-1">{errors.procedureName.message}</p>
+              )}
+            </div>
+          )}
 
           <div>
             <label htmlFor="reg-name" className="block text-xs font-medium text-[#17231F] mb-1">

@@ -23,7 +23,7 @@ export function notFoundHandler(req: Request, res: Response) {
 
 export function errorHandler(
   error: unknown,
-  _req: Request,
+  req: Request,
   res: Response,
   _next: NextFunction
 ) {
@@ -52,6 +52,11 @@ export function errorHandler(
     return;
   }
 
+  console.error("Unhandled API error", {
+    method: req.method,
+    path: req.originalUrl,
+    error,
+  });
   const status = 500;
   res.status(status).json({
     success: false,

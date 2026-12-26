@@ -26,6 +26,7 @@ test("patient registration, login, protected session, and logout", async () => {
         email,
         phone: `+91${String(Date.now()).slice(-10)}`,
         password,
+        procedureName: "Knee replacement",
       }),
     });
     assert.equal(register.status, 201);

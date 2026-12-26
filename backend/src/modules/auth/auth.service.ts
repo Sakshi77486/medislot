@@ -87,6 +87,7 @@ export async function register(input: {
   email: string;
   phone: string;
   password: string;
+  procedureName?: string;
   clinicName?: string;
   city?: string;
   state?: string;
@@ -109,7 +110,7 @@ export async function register(input: {
         platformRole: input.accountType === "PATIENT" ? "PATIENT" : "USER",
         patientProfile:
           input.accountType === "PATIENT"
-            ? { create: {} }
+            ? { create: { procedureName: input.procedureName ?? null } }
             : undefined,
       },
     });
