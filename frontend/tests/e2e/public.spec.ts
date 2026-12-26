@@ -10,7 +10,7 @@ test('public home and clinic discovery load', async ({ page }) => {
 test('login rejects an invalid account safely', async ({ page }) => {
   await page.goto('/login');
   await page.getByLabel('Email Address').fill('missing@example.invalid');
-  await page.getByLabel('Password').fill('InvalidPassword123!');
+  await page.locator('#login-password').fill('InvalidPassword123!');
   await page.getByRole('button', { name: 'Sign In' }).click();
   await expect(page.getByRole('alert')).toBeVisible();
 });
